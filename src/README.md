@@ -57,6 +57,28 @@ Compares entity counts between the Platform and dataset_resource data for ODP da
 
 ---
 
+### distant_geometry_facts.py
+
+Lists geometry facts that are far from their entity's current geometry because of a redirect or lookup on our side, so the config can be fixed. Facts that are far away because of the publisher's own data, such as corrected coordinates or a reused reference, are left out.
+
+**What it does:**
+
+- Downloads each geography dataset's sqlite file in turn, skipping files over `--max-download-mb` (default 2,500 MB). That currently leaves out flood-risk-zone, listed-building-outline, scheduled-monument, tree and tree-preservation-zone
+- Flags a geometry or point fact as distant when its centroid is more than 2 km from the centroid of the entity's current geometry, and more than 10 times the size of that geometry (the square root of its area). The second test stops large shapes being flagged when their boundary is redrawn
+- Finds the source rows that supplied each distant fact, with the reference and name on the same row, and the publisher, collection dates and endpoint from the collection's `resource.csv` and `endpoint.csv`
+- Works out how each source record reached the entity, using the collection's `lookup.csv` and `old-entity.csv` and resolving lookups as the pipeline does (organisation and reference, then reference alone, with a later row replacing an earlier one):
+  - `redirect` - the record's lookup points at another entity, which is redirected to this one. `high` confidence when the record's name is clearly different from the entity's name, `medium` when there are no names to compare and the references differ. Names that are only a copy of the reference, a bare number or a GIS layer id are not compared. A redirect of a record with the same reference as the entity is treated as the publisher's data, as it is the same record re-keyed
+  - `lookup-to-another-publishers-entity` - the lookup puts another publisher's record, with a clearly different name, straight onto this entity
+- Gives one row per entity and source record, with a `suggested_action` naming the redirect or lookup row to check
+- Sorts records that are still being published first, as they come back on every rebuild until the config is fixed
+- Prints a count of every cause per dataset, including `publisher-data` and `unresolved` records that are not written to the report
+
+**Output:** `distant_geometry_facts.csv`
+
+**Run:** `python src/distant_geometry_facts.py --output-dir <directory>` (or `python3` depending on your system setup). Add `--datasets conservation-area,article-4-direction-area` to check only some datasets
+
+---
+
 ### documentation_url_tasks.py
 
 Reports endpoints that are no longer linked from their documentation page, for spotting an LPA that has moved its data to a new URL.
